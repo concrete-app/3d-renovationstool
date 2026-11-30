@@ -55,5 +55,24 @@
   "angenommen": [
     "Alle Masse sind Beispielmasse, nicht gemessen",
     "Raumhöhe 2.50 (Standardwert)"
-  ]
+  ],
+  "technik": {
+    "raeume": [
+      {
+        "raum": "Küche",
+        "boden": { "platte": [60, 30], "fuge": 0.3, "verband": "drittel", "start": ["links", "unten"], "sockel": 6 },
+        "wand": { "platte": [15, 15], "fuge": 0.2, "von": 93, "bis": 146,
+                  "flaechen": { "B": false, "C": false, "D": false } },
+        "installationen": [
+          { "typ": "steckdose", "wand": "A", "abstand": 180, "hoehe": 115, "bezeichnung": "3-fach, Arbeitsfläche" },
+          { "typ": "steckdose", "wand": "A", "abstand": 300, "hoehe": 115, "bezeichnung": "3-fach, Arbeitsfläche" },
+          { "typ": "schalter", "wand": "C", "abstand": 30, "ab": "rechts" }
+        ],
+        "verputz": { "wand": "Abrieb 1 mm", "decke": "Weissputz", "grundputz": "keiner" }
+      }
+    ],
+    "angenommen": [
+      "Plattenformate, Rückwand 93 bis 1.46 und Verputz sind Beispielwerte"
+    ]
+  }
 }

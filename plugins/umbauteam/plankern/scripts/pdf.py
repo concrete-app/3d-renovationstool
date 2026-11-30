@@ -1,11 +1,16 @@
-"""Setzt alle Blätter zu einer PDF zusammen.
+"""Setzt alle Blätter zu einer PDF zusammen (Plansatz) und im selben Durchgang das Kundendokument.
 
 Reihenfolge: Grundrisse (je Geschoss), Schnitte, Ansichten, Raumblätter (Wandansichten), 3D (je Geschoss,
-zwei Blickwinkel), Visualisierungen, Fotos. Welche Blätter es gibt, steht in plan.blaetter.
+zwei Blickwinkel), Fotos, Visualisierungen. Welche Blätter es gibt, steht in plan.blaetter.
+
+Das Kundendokument ist eine zweite PDF für die Bauherrschaft: nur die Vorher/nachher-Blätter (3D und
+Visualisierung), keine Planansichten. Es sind dieselben Blätter wie im Plansatz, einmal gezeichnet und in
+beide PDF geschrieben; darum zeigen beide immer dieselbe Variante.
 """
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,10 +34,13 @@ class Erzeugt:
     kurz: str        # für Dateinamen der Vorschau
     inhalt: str
     massstab: str
+    kunde: bool = False  # Vorher/nachher-Blatt: steht auch im Kundendokument
 
 
 def pdf_erzeugen(plan: Plan, ziel: Path, entwurf: bool = False,
-                 vorschau: Path | None = None) -> list[Erzeugt]:
+                 vorschau: Path | None = None, kunde: Path | None = None) -> list[Erzeugt]:
+    """Schreibt den Plansatz nach ziel und, wenn kunde angegeben ist, das Kundendokument dorthin.
+    Gibt es kein Vorher/nachher-Blatt, entsteht kein Kundendokument (und ein altes wird gelöscht)."""
     schrift_setzen(plan)
     schnitte = ansichten.schnitte_bestimmen(plan) if "schnitte" in plan.blaetter else []
 
@@ -56,21 +64,32 @@ def pdf_erzeugen(plan: Plan, ziel: Path, entwurf: bool = False,
                 for az in BLICKWINKEL_3D:
                     blatt = axonometrie.blatt_3d(plan, g, az, entwurf)
                     yield blatt, Erzeugt(f"3d_{g.id}_{int(az)}", f"3D {g.name} vorher/nachher ({int(az)}°)",
-                                         "ohne")
+                                         "ohne", kunde=True)
         if "fotos" in plan.blaetter and plan.fotos:
             for i, blatt in enumerate(fotos.foto_blaetter(plan, entwurf)):
                 yield blatt, Erzeugt(f"fotos{i + 1}", "Fotodokumentation", "–")
         if "visualisierung" in plan.blaetter:
             for i, blatt in enumerate(visualisierung.visualisierung_blaetter(plan, entwurf)):
                 titel = plan.visualisierungen[i].titel
-                yield blatt, Erzeugt(f"visualisierung{i + 1}", f"Visualisierung {titel}".strip(), "–")
+                yield blatt, Erzeugt(f"visualisierung{i + 1}", f"Visualisierung {titel}".strip(), "–",
+                                     kunde=True)
 
+    def offen(datei: Path, titel: str) -> PdfPages:
+        return stapel.enter_context(PdfPages(datei, metadata={"Title": f"{plan.projekt.name} – {titel}",
+                                                              "Author": plan.firma.get("name", ""),
+                                                              "Subject": plan.projekt.plannummer}))
+
+    if kunde is not None:
+        kunde.unlink(missing_ok=True)  # ein altes Kundendokument zeigte sonst eine andere Variante
     erzeugt = []
-    with PdfPages(ziel, metadata={"Title": f"{plan.projekt.name} – Umbau",
-                                  "Author": plan.firma.get("name", ""),
-                                  "Subject": plan.projekt.plannummer}) as pdf:
+    with ExitStack() as stapel:
+        pdf = offen(ziel, "Umbau")
+        kunden_pdf = None  # erst mit dem ersten Vorher/nachher-Blatt: keine leere PDF
         for blatt, info in blaetter():
             pdf.savefig(blatt.fig)
+            if kunde is not None and info.kunde:
+                kunden_pdf = kunden_pdf or offen(kunde, "Vorher/Nachher")
+                kunden_pdf.savefig(blatt.fig)
             if vorschau is not None:
                 blatt.fig.savefig(vorschau.with_name(f"{vorschau.stem}_{info.kurz}.png"), dpi=110)
             plt.close(blatt.fig)

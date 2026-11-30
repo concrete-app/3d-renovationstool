@@ -247,6 +247,49 @@ def test_nur_gewaehlte_blaetter(tmp_path):
     assert "blaetter muss eine Liste" in maengel(d)
 
 
+# --- Kundendokument ---------------------------------------------------------
+
+def test_kundendokument_nur_vorher_nachher(tmp_path):
+    """Im selben Lauf wie der Plansatz: nur 3D und Visualisierung, keine Planansicht, keine Fotodokumentation."""
+    import pdf
+    from PIL import Image
+    from pypdf import PdfReader
+    Image.new("RGB", (400, 300), "#8899AA").save(tmp_path / "kueche.jpg")
+    Image.new("RGB", (600, 450), "#AABB99").save(tmp_path / "kueche_neu.png")
+    d = beispiel()
+    d["fotos"] = [{"datei": "kueche.jpg", "titel": "Küche heute"}]
+    d["visualisierungen"] = [{"vorher": "kueche.jpg", "nachher": "kueche_neu.png", "titel": "Küche"}]
+    plan = modell.pruefen(d, FIRMA, basis=tmp_path)
+    erzeugt = pdf.pdf_erzeugen(plan, tmp_path / "plan.pdf", kunde=tmp_path / "kunde.pdf")
+    assert [e.kurz for e in erzeugt if e.kunde] == ["3d_EG_225", "3d_EG_45", "visualisierung1"]
+    assert len(PdfReader(tmp_path / "plan.pdf").pages) == len(erzeugt) == 10  # der Plansatz bleibt vollständig
+    seiten = PdfReader(tmp_path / "kunde.pdf").pages
+    assert len(seiten) == 3
+    text = " ".join(s.extract_text() for s in seiten)
+    for erwartet in ("Vorher (Bestand)", "Nachher (Umbau)", "Visualisierung Küche", "Vorher", "Nachher"):
+        assert erwartet in text, erwartet
+    for plan_inhalt in ("Grundriss Erdgeschoss", "Schnitt A–A", "Ansicht Süd", "Wandansicht", "Fotodokumentation"):
+        assert plan_inhalt not in text, plan_inhalt
+
+
+def test_kundendokument_im_gleichen_lauf(tmp_path, capsys):
+    import umbauplan
+    from pypdf import PdfReader
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps(beispiel()), encoding="utf-8")
+    aus = tmp_path / "aus"
+    assert umbauplan.main([str(plan), str(aus), "--beispiel"]) == 0
+    ausgabe = capsys.readouterr().out
+    assert "Kundendokument: " in ausgabe and "B-001_kunde.pdf" in ausgabe
+    assert "Der Person melden: Plansatz, Kundendokument" in ausgabe
+    assert (aus / "B-001_umbau.pdf").is_file() and len(PdfReader(aus / "B-001_kunde.pdf").pages) == 2
+    # ohne Vorher/nachher-Blatt gibt es keins; das alte darf nicht liegen bleiben (zeigte eine andere Variante)
+    assert umbauplan.main([str(plan), str(aus), "--beispiel", "--blaetter", "grundriss"]) == 0
+    ausgabe = capsys.readouterr().out
+    assert "KEIN KUNDENDOKUMENT" in ausgabe and "Es gibt kein Kundendokument" in ausgabe
+    assert not (aus / "B-001_kunde.pdf").exists() and (aus / "B-001_umbau.pdf").is_file()
+
+
 # --- Schnitte und Ansichten -----------------------------------------------
 
 def test_schnitte_automatisch_nicht_in_einer_wand():
@@ -522,7 +565,8 @@ def test_ausgabe_endet_mit_noch_zu_tun(tmp_path, capsys):
     assert "B-002_vorschau_OG.png" in rest and "keine Visualisierung" in rest
     assert "3 Annahmen" in rest and "Fachperson" in rest
     assert "mit --entwurf neu erzeugen" in rest  # bad.json hat Annahmen
-    assert rest.strip().splitlines()[-1].lstrip().startswith("5. Der Person melden"), rest
+    assert "kein Kundendokument" in rest  # blaetter ohne 3d und ohne Visualisierung
+    assert rest.strip().splitlines()[-1].lstrip().startswith("6. Der Person melden"), rest
 
 
 def test_selbsttest_gesamtlauf(tmp_path, capsys):
@@ -533,6 +577,7 @@ def test_selbsttest_gesamtlauf(tmp_path, capsys):
     ausgabe = capsys.readouterr().out
     assert "FEHLT" not in ausgabe and "PDF hat 7 Seiten" in ausgabe
     assert (tmp_path / "B-002_umbau.pdf").is_file() and (tmp_path / "B-002.ifc").is_file()
+    assert (tmp_path / "B-002_kunde.pdf").is_file() and "Kundendokument ohne Planansichten" in ausgabe
 
 # --- IFC ------------------------------------------------------------------
 
@@ -669,6 +714,7 @@ def test_kueche_plansatz(tmp_path):
     assert umbauplan.main([str(tmp_path / "plan.json"), str(tmp_path / "aus"), "--entwurf", "--beispiel"]) == 0
     assert (tmp_path / "aus" / "K-001_stueckliste.json").is_file()
     assert (tmp_path / "aus" / "K-001_umbau.pdf").is_file()
+    assert (tmp_path / "aus" / "K-001_kunde.pdf").is_file()
 
 
 # --- Skills: kuechenplan, badplan, gesamtplan --------------------------------
@@ -676,7 +722,7 @@ def test_kueche_plansatz(tmp_path):
 SKILLS = SKILL.parent / "skills"
 
 
-@pytest.mark.parametrize("name", ["kuechenplan", "badplan", "gesamtplan"])
+@pytest.mark.parametrize("name", ["kuechenplan", "badplan", "gesamtplan", "technischeplaene"])
 def test_skill_verweist_auf_vorhandene_dateien(name):
     import re
     text = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
@@ -732,3 +778,251 @@ def test_beschriftung_zu_breit_oder_ueberlappend():
     text = " ".join(geometrie.beschriftung_warnungen(pruefen(d).geschosse[0], 50))
     assert "«Waschtisch mit Spiegel» (lavabo) ist im Grundriss breiter als das Objekt" in text
     assert "«Vorwand» (andere)" in text and "als Wand mit Status neu" in text
+
+
+# --- Technische Pläne: Platten, Installation, Verputz ---------------------
+
+def bad() -> dict:
+    return json.loads((SKILL / "beispiele" / "bad.json").read_text(encoding="utf-8"))
+
+
+def technik_von(d: dict):
+    import technik
+    plan = pruefen(d)
+    return plan, technik.auswerten(plan, d)
+
+
+def test_technik_randstuecke_und_start():
+    import technik
+    # 2.90 m mit 60er Platten, Fuge 3 mm
+    o = technik.ursprung("mitte", 0, 290, 60, 0.3)
+    erstes, letztes = technik.randstuecke(o, 0, 290, 60, 0.3)
+    assert erstes == pytest.approx(letztes, abs=0.01) == pytest.approx(54.4, abs=0.1)
+    o = technik.ursprung("links", 0, 290, 60, 0.3)
+    assert technik.randstuecke(o, 0, 290, 60, 0.3) == pytest.approx((60, 48.8), abs=0.1)
+    o = technik.ursprung("rechts", 0, 290, 60, 0.3)
+    assert technik.randstuecke(o, 0, 290, 60, 0.3) == pytest.approx((48.8, 60), abs=0.1)
+    # geht genau auf: ganze Platten bis zum Rand
+    assert technik.randstuecke(0, 0, 240.9, 60, 0.3) == pytest.approx((60, 60), abs=0.01)
+
+
+@pytest.mark.parametrize("verband,start,winkel", [("kreuz", ("mitte", "mitte"), 0), ("halb", ("links", "unten"), 0),
+                                                  ("drittel", ("rechts", "mitte"), 0), ("kreuz", ("mitte", "mitte"), 45)])
+def test_technik_raster_deckt_die_flaeche_genau(verband, start, winkel):
+    """Ganze und geschnittene Platten zusammen sind genau die Fläche (kein Loch, keine Überlappung);
+    mit Fuge bleibt nur die Fuge frei."""
+    import technik
+    from shapely.geometry import box
+    region = box(0, 0, 290, 279).difference(box(0, 0, 120, 90))   # Raum mit ausgesparter Dusche
+    s = technik.spiegel(region, technik.Plattenart(60, 30, 0, verband, start, "", 10, winkel))
+    assert sum(p.area for p in s.ganze_teile) + sum(p.area for p in s.schnitt_teile) == pytest.approx(
+        region.area, abs=1.0)
+    assert s.stueck == s.ganze + s.geschnittene > 0
+    s = technik.spiegel(region, technik.Plattenart(60, 30, 0.3, verband, start, "", 10, winkel))
+    belegt = sum(p.area for p in s.ganze_teile) + sum(p.area for p in s.schnitt_teile)
+    assert 0.97 * region.area < belegt < region.area and s.cm2 == region.area   # Menge zählt die Verlegefläche
+
+
+def test_technik_ganze_platten_ohne_zuschnitt():
+    import technik
+    from shapely.geometry import box
+    s = technik.spiegel(box(0, 0, 120, 120), technik.Plattenart(60, 60, 0, "kreuz", ("links", "unten"), "", 10))
+    assert (s.ganze, s.geschnittene, s.kleinstes) == (4, 0, 0.0)
+    assert technik.bestellmenge(24, 10) == 27 and technik.bestellmenge(10, 10) == 11 and technik.bestellmenge(100, 0) == 100
+
+
+def test_technik_wandflaechen_bad():
+    _, t = technik_von(bad())
+    bad_ = t.raeume[0]
+    assert [f.name for f in bad_.flaechen] == ["A", "B", "C", "D"]
+    laengen = {f.name: round(f.laenge) for f in bad_.flaechen}
+    assert laengen["A"] == laengen["C"] == 290 and laengen["B"] == laengen["D"] == 279
+    assert bad_.flaeche("B").status == "neu" and bad_.flaeche("D").status == "bestand"   # neue Wand W7 rechts
+    assert [o.id for o in bad_.flaeche("A").oeffnungen] == ["T2"]       # neue Tür; T1 (zugemauert) ist keine Öffnung mehr
+    assert [o.id for o in bad_.flaeche("C").oeffnungen] == ["F1"]
+    a = bad_.flaeche("A")
+    assert (round(a.oeffnungen[0].u0), round(a.oeffnungen[0].u1)) == (195, 275)
+    # Abbruchwand W6 gibt es nach dem Umbau nicht mehr: keine Fläche A2, kein Raum «Zimmer» in der Wand
+    assert not any(f.name.endswith("2") for f in bad_.flaechen)
+
+
+def test_technik_vorwand_und_ablage():
+    import technik
+    d = kasten(300, 250)
+    d["geschosse"][0]["waende"].append({"id": "V1", "von": [100, 240], "bis": [190, 240], "dicke": 20,
+                                         "hoehe": 120, "status": "neu"})
+    d["technik"] = {"raeume": [{"raum": "Raum", "wand": {"platte": [30, 60]}}]}
+    plan, t = technik_von(d)
+    rt = t.raeume[0]
+    vorwand = [f for f in rt.flaechen if f.vorwand]
+    assert [(f.name, f.vorwand, f.ruecksprung, f.status) for f in vorwand] == [("A2", 120, 20, "neu")]
+    assert [(round(a.laenge), a.tiefe, a.hoehe) for a in rt.ablagen] == [(110, 20, 120)]
+    # die Ablage wird mitgeplättelt: Wandplatten enthalten sie
+    assert [a.wand for a, _ in rt.wand.ablagen] == ["V1"]
+
+
+def test_technik_bodenplatten_ohne_dusche():
+    d = bad()
+    _, t = technik_von(d)
+    rt = t.raeume[0]
+    assert rt.boden.spiegel.cm2 / 10_000 == pytest.approx(rt.raum.m2 - 1.2 * 0.9, abs=0.01)   # Dusche 120 × 90
+    assert [b.typ for b in rt.boden.ausgespart] == ["dusche"]                                # Wanne ist abgebrochen
+    d["technik"]["raeume"][0]["boden"]["aussparen"] = []
+    _, t = technik_von(d)
+    assert t.raeume[0].boden.spiegel.cm2 / 10_000 == pytest.approx(t.raeume[0].raum.m2, abs=0.01)
+
+
+def test_technik_anschluesse_aus_apparaten_und_von_hand():
+    _, t = technik_von(bad())
+    punkte = t.raeume[0].punkte
+    assert len(punkte) == 11
+    assert [p.nr for p in punkte] == list(range(1, 12))
+    assert [p.lage for p in punkte][-2:] == ["boden", "decke"]            # erst Wand, dann Boden, dann Decke
+    assert not any("WC" in p.name for p in punkte)                       # das WC bleibt: keine neuen Anschlüsse
+    medien = sorted(p.medium for p in punkte)
+    assert medien.count("KW") == 2 and medien.count("WW") == 2 and medien.count("AW") == 2
+    assert medien.count("EL") == 4 and medien.count("LU") == 1
+    ww = next(p for p in punkte if p.name == "Lavabo Warmwasser")
+    assert (ww.flaeche, ww.hoehe, ww.automatisch) == ("B", 55, True)
+    ablauf = next(p for p in punkte if p.typ == "bodenablauf")
+    assert ablauf.lage == "boden" and ablauf.position == pytest.approx((60, 80), abs=1)   # unter der neuen Dusche
+    steckdose = next(p for p in punkte if p.typ == "steckdose")
+    assert (steckdose.flaeche, steckdose.hoehe, steckdose.automatisch) == ("B", 110, False)
+
+
+def test_technik_anschluesse_ausschalten():
+    d = bad()
+    d["technik"]["raeume"][0]["anschluesse"] = False
+    assert len(technik_von(d)[1].raeume[0].punkte) == 5                      # nur die fünf von Hand
+    d["technik"]["raeume"][0]["anschluesse"] = ["lavabo"]
+    assert len(technik_von(d)[1].raeume[0].punkte) == 8
+
+
+def test_technik_verputz_grundputz():
+    d = bad()
+    rt = technik_von(d)[1].raeume[0]
+    # Grundputz auf der neuen Wand W7 (B, 2.79 × 2.50) und der zugemauerten Tür T1 (70 × 2.00)
+    assert rt.verputz.grundputz_cm2 / 10_000 == pytest.approx(2.79 * 2.5 + 0.7 * 2.0, abs=0.01)
+    assert rt.verputz.decke_cm2 == pytest.approx(rt.raum.flaeche.area)
+    d["technik"]["raeume"][0]["verputz"]["grundputz"] = "alle"
+    alle = technik_von(d)[1].raeume[0].verputz
+    assert alle.grundputz_cm2 > rt.verputz.grundputz_cm2
+    d["technik"]["raeume"][0]["verputz"]["grundputz"] = "keiner"
+    assert technik_von(d)[1].raeume[0].verputz.grundputz_cm2 == 0
+
+
+def test_technik_maengel():
+    import technik
+    d = bad()
+    r = d["technik"]["raeume"][0]
+    r["installationen"][0]["wand"] = "Z"
+    r["installationen"][1]["typ"] = "gibtsnicht"
+    r["boden"]["platte"] = [600, "x"]
+    r["wand"]["start"] = "irgendwo"
+    r["wand"]["fuge"] = 3
+    r["wand"]["flaechen"] = {"Q": False}
+    r["verputz"]["grundputz"] = "bisschen"
+    d["technik"]["raeume"].append({"raum": "Kammer", "verputz": {"wand": "Abrieb"}})
+    plan = pruefen(d)
+    with pytest.raises(Fehlerhaft) as e:
+        technik.auswerten(plan, d)
+    text = "\n".join(e.value.maengel)
+    for erwartet in ("wand 'Z' gibt es in Bad nicht (vorhanden: A, B, C, D)",
+                     "Punktart 'gibtsnicht' gibt es nicht", "platte muss [Breite, Höhe] in cm sein",
+                     "start muss mitte, links, rechts", "fuge ist in cm", "Wandfläche 'Q' gibt es in Bad nicht",
+                     "grundputz muss eines von neu, alle, keiner", "raum 'Kammer' gibt es nach dem Umbau nicht"):
+        assert erwartet in text, erwartet
+    with pytest.raises(Fehlerhaft, match="technik fehlt"):
+        technik.auswerten(plan, {})
+
+
+def test_technik_plattenformat_in_mm_wird_abgelehnt():
+    import technik
+    d = bad()
+    d["technik"]["raeume"][0]["boden"]["platte"] = [6000, 6000]   # mm statt cm
+    plan = pruefen(d)
+    assert technik.auswerten(plan, d).raeume[0].boden.spiegel.ganze == 0   # eine riesige Platte, kein Rechenfehler
+    d["technik"]["raeume"][0]["boden"]["platte"] = [0.6, 0.6]      # m statt cm
+    with pytest.raises(Fehlerhaft, match="mehr als"):
+        technik.auswerten(pruefen(d), d)
+
+
+def test_technik_beispiele_ohne_warnungen():
+    assert technik_von(bad())[1].warnungen == []
+    k = json.loads((SKILL / "beispiele" / "kueche.json").read_text(encoding="utf-8"))
+    t = technik_von(k)[1]
+    assert t.warnungen == []
+    rt = t.raeume[0]
+    assert rt.boden.sockel_cm / 100 == pytest.approx(10.3, abs=0.1)   # Wand A und der Türbereich sind verstellt
+    assert [p.typ for p in rt.punkte if p.medium == "WW"] == ["warmwasser"]   # Spüle
+    assert set(rt.wand.spiegel) == {"A"}                               # B, C, D sind abgewählt
+
+
+def test_technik_mengenliste_ohne_preise():
+    import technik
+    plan, t = technik_von(bad())
+    m = technik.mengen(plan, t)
+    def schluessel(x):
+        return {k for k, v in x.items()} | {k for v in x.values() for k in (schluessel(v) if isinstance(v, dict) else
+                                            set().union(*(schluessel(i) for i in v if isinstance(i, dict)))
+                                            if isinstance(v, list) and v else set())}
+    assert not [k for k in schluessel(m) if "preis" in k or "chf" in k]       # Mengen, nie Preise
+    bad_ = m["raeume"][0]
+    assert bad_["raum"] == "Bad" and bad_["bodenplatten"]["bestellen_stueck"] == technik.bestellmenge(
+        bad_["bodenplatten"]["stueck"], 10)
+    assert len(bad_["anschluesse"]) == 11 and bad_["verputz"]["decke_m2"] == pytest.approx(8.09, abs=0.01)
+    assert bad_["wandplatten"]["m2"] == pytest.approx(sum(f["m2"] for f in bad_["wandplatten"]["flaechen"]), abs=0.05)
+    assert any("Beispielwerte" in a for a in m["angenommen"])
+
+
+def test_technik_anschlusskatalog_stimmig():
+    katalog = (SKILL / "anschluesse.json").read_text(encoding="utf-8")
+    assert "preis" not in katalog.lower()
+    k = json.loads(katalog)
+    assert {p["medium"] for p in k["punkte"].values()} <= set(k["medien"])
+    for apparat, eintraege in k["apparate"].items():
+        assert apparat in modell.OBJEKTTYPEN or apparat in modell.EINBAUTEN, apparat
+        assert {v["typ"] for v in eintraege} <= set(k["punkte"]), apparat
+
+
+def test_technikplan_pdf_und_mengenliste(tmp_path, capsys):
+    import technikplan
+    from pypdf import PdfReader
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps(bad()), encoding="utf-8")
+    assert technikplan.main([str(plan), str(tmp_path / "aus")]) == 1       # Beispiel ohne --beispiel
+    assert "Beispielplan aus beispiele/" in capsys.readouterr().out
+    assert technikplan.main([str(plan), str(tmp_path / "aus"), "--beispiel", "--entwurf", "--vorschau"]) == 0
+    ausgabe = capsys.readouterr().out
+    pdf = tmp_path / "aus" / "B-002_technik.pdf"
+    seiten = PdfReader(pdf).pages
+    text = " ".join(s.extract_text() or "" for s in seiten)
+    for erwartet in ("Bad – Plattenplan", "Bad – Installationsplan", "Bad – Verputzplan", "B-002-F1", "B-002-I1",
+                     "B-002-V1", "ENTWURF", "Wand A", "Richtmass", "Deckputz"):
+        assert erwartet in text, erwartet
+    assert all(abs(float(s.mediabox.width) - 1190.55) < 1 for s in seiten)  # A3 quer
+    assert (tmp_path / "aus" / "B-002_technik.json").is_file()
+    assert "NOCH ZU TUN" in ausgabe and "Richtmasse" in ausgabe and "Keine Preise" in ausgabe
+    assert len(list((tmp_path / "aus").glob("B-002_technik_*.png"))) == len(seiten)
+    # nur einzelne Pläne
+    assert technikplan.main([str(plan), str(tmp_path / "v"), "--beispiel", "--entwurf", "--plaene", "verputz"]) == 0
+    assert "Verputzplan Bad" in capsys.readouterr().out
+    nur = PdfReader(tmp_path / "v" / "B-002_technik.pdf").pages
+    nur_text = " ".join(s.extract_text() or "" for s in nur)
+    assert len(nur) == 1 and "Bad – Verputzplan" in nur_text and "Plattenplan" not in nur_text
+    assert technikplan.main([str(plan), str(tmp_path / "x"), "--beispiel", "--plaene", "tapete"]) == 1
+
+
+def test_technikplan_nur_pruefen_nennt_die_wandflaechen(tmp_path, capsys):
+    import technikplan
+    k = json.loads((SKILL / "beispiele" / "kueche.json").read_text(encoding="utf-8"))
+    del k["technik"]
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps(k), encoding="utf-8")
+    assert technikplan.main([str(plan), "--nur-pruefen", "--beispiel"]) == 0
+    ausgabe = capsys.readouterr().out
+    assert "Wandflächen" in ausgabe and "A   4.50 × 2.50" in ausgabe and "T1 bei 3.15 bis 4.05" in ausgabe
+    assert not (tmp_path / "ausgabe").exists()
+    plan.write_text(json.dumps(bad() | {"technik": {"raeume": []}}), encoding="utf-8")
+    assert technikplan.main([str(plan), "--nur-pruefen", "--beispiel"]) == 1
+    assert "technik.raeume ist leer" in capsys.readouterr().out

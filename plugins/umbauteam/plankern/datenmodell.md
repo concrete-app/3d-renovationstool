@@ -170,8 +170,15 @@ A schaut zur Planseite oben, B nach rechts, C nach unten, D nach links.
 
 ## blaetter (oben, optional)
 
-Welche Blätter in die PDF kommen, Standard alle:
+Welche Blätter in den Plansatz kommen, Standard alle:
 `["grundriss", "schnitte", "ansichten", "raumansichten", "3d", "fotos", "visualisierung"]`.
+Das Kundendokument (`<plannummer>_kunde.pdf`) enthält davon immer nur `3d` und `visualisierung`;
+dafür ist nichts einzutragen. Ohne diese beiden Blätter entsteht keins.
+
+## technik (oben, optional)
+
+Angaben für die technischen Pläne (Platten, Anschlüsse, Verputz je Raum). Der Block gehört nicht zur
+Geometrie; `umbauplan.py` ignoriert ihn, `technikplan.py` liest ihn. Aufbau: `technik.md`.
 
 ## angenommen[] (oben, neben projekt)
 

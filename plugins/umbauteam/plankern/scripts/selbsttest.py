@@ -7,7 +7,7 @@ Prüft Python, Bibliotheken, Skill-Ordner, Firmendaten, Logo und Schrift und erz
 dann mit den Originalfunktionen (modell.pruefen, umbauplan.erzeugen) den Plansatz
 für beispiele/bad.json, mit zwei Testbildern als Fotodokumentation. Danach prüft
 er das Ergebnis: 7 Seiten A3, Plankopf mit Firmendaten und Logo auf jeder Seite,
-Massstab 1:50, keine Geometrie-Warnungen, IFC lesbar.
+Massstab 1:50, keine Geometrie-Warnungen, Kundendokument nur mit vorher/nachher, IFC lesbar.
 
 Jede Zeile ist OK, HINWEIS (geht, aber eingeschränkt) oder FEHLT (mit Ursache und
 was zu tun ist). Exit-Code 0, wenn nichts FEHLT.
@@ -34,6 +34,7 @@ from modell import SKILL, _platzhalter, firma_laden  # noqa: E402  (nur Standard
 PFLICHT = ("shapely", "matplotlib", "numpy", "PIL")
 A3_PT = (1190.55, 841.89)
 ERWARTET = ["OG", "schnitte", "ansichten", "raum1", "3d_OG_225", "3d_OG_45", "fotos1"]
+KUNDE = ["3d_OG_225", "3d_OG_45"]  # Kundendokument: nur vorher/nachher
 
 
 class Bericht:
@@ -197,6 +198,20 @@ def main(argv: list[str] | None = None) -> int:
                 b.pruefe(len(seite.images) >= 1, f"Seite {i}: Logo eingebettet", "kein Bild auf der Seite")
         except Exception as e:  # noqa: BLE001
             b.fehlt_(f"PDF lässt sich nicht öffnen: {e}")
+    b.pruefe([e.kurz for e in erg.blaetter if e.kunde] == KUNDE and erg.kunde is not None and erg.kunde.is_file(),
+             f"Kundendokument gespeichert: {erg.kunde}", "erwartet: nur die zwei 3D-Blätter vorher/nachher")
+    if erg.kunde is not None and erg.kunde.is_file():
+        kunden_seiten = len(re.findall(rb"/Type\s*/Page\b", erg.kunde.read_bytes()))
+        b.pruefe(kunden_seiten == len(KUNDE), f"Kundendokument hat {kunden_seiten} Seiten (nur vorher/nachher)",
+                 f"erwartet {len(KUNDE)}")
+        if hat_pypdf:
+            from pypdf import PdfReader
+            text = " ".join(s.extract_text() or "" for s in PdfReader(erg.kunde).pages)
+            # Blatttitel der Planansichten (das Wort «Grundriss» allein steht auch im Hinweis des 3D-Blatts)
+            titel = [f"Grundriss {g.name}" for g in plan.geschosse] + ["Schnitt A–A", "Wandansicht", "Fotodokumentation"]
+            plan_drin = [w for w in titel if w in text]
+            b.pruefe("Vorher (Bestand)" in text and "Nachher (Umbau)" in text and not plan_drin,
+                     "Kundendokument ohne Planansichten", f"enthält: {plan_drin or 'kein vorher/nachher'}")
     fehlende = [v.name for v in erg.vorschauen if not v.is_file()]
     b.pruefe(not fehlende and len(erg.vorschauen) == len(ERWARTET), f"{len(erg.vorschauen)} Vorschau-PNGs",
              f"fehlen: {fehlende}")

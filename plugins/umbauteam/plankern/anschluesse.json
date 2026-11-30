@@ -1,0 +1,81 @@
+{
+  "hinweis": "Richtmasse in cm ab fertigem Boden (± 0.00). dx: Abstand von der Achse des Apparats, positiv = rechts, wenn man davorsteht. Hier anpassen, wenn die Firma andere Standardhöhen verwendet. Massgebend sind immer das Datenblatt des Apparats und die Angaben von Sanitär, Elektriker und Küchenbauer.",
+  "medien": {
+    "KW": { "name": "Kaltwasser", "farbe": "#1E6FD9" },
+    "WW": { "name": "Warmwasser", "farbe": "#E0301E" },
+    "AW": { "name": "Abwasser", "farbe": "#7A5230" },
+    "EL": { "name": "Elektro", "farbe": "#2E8B3A" },
+    "HZ": { "name": "Heizung", "farbe": "#8E44AD" },
+    "LU": { "name": "Lüftung", "farbe": "#3A8F99" }
+  },
+  "punkte": {
+    "kaltwasser": { "medium": "KW", "name": "Kaltwasser" },
+    "warmwasser": { "medium": "WW", "name": "Warmwasser" },
+    "abwasser": { "medium": "AW", "name": "Abwasser" },
+    "bodenablauf": { "medium": "AW", "name": "Bodenablauf", "lage": "boden" },
+    "steckdose": { "medium": "EL", "name": "Steckdose", "hoehe": 30 },
+    "schalter": { "medium": "EL", "name": "Schalter", "hoehe": 110 },
+    "schalter_steckdose": { "medium": "EL", "name": "Schalter mit Steckdose", "hoehe": 110 },
+    "lichtanschluss": { "medium": "EL", "name": "Lichtanschluss Wand", "hoehe": 190 },
+    "deckenleuchte": { "medium": "EL", "name": "Lichtanschluss Decke", "lage": "decke" },
+    "spiegelschrank": { "medium": "EL", "name": "Anschluss Spiegelschrank", "hoehe": 190 },
+    "herdanschluss": { "medium": "EL", "name": "Anschluss 400 V", "hoehe": 30 },
+    "thermostat": { "medium": "EL", "name": "Raumthermostat", "hoehe": 150 },
+    "multimedia": { "medium": "EL", "name": "Multimedia", "hoehe": 30 },
+    "heizkoerper": { "medium": "HZ", "name": "Heizkörper Vor-/Rücklauf", "hoehe": 15 },
+    "abluft": { "medium": "LU", "name": "Abluft", "hoehe": 220 },
+    "abluft_decke": { "medium": "LU", "name": "Abluft Decke", "lage": "decke" }
+  },
+  "apparate": {
+    "lavabo": [
+      { "typ": "warmwasser", "dx": -7.5, "hoehe": 55 },
+      { "typ": "kaltwasser", "dx": 7.5, "hoehe": 55 },
+      { "typ": "abwasser", "dx": 0, "hoehe": 50, "zusatz": "DN 50" }
+    ],
+    "wc": [
+      { "typ": "abwasser", "dx": 0, "hoehe": 23, "zusatz": "DN 100" },
+      { "typ": "kaltwasser", "dx": 0, "hoehe": 100, "zusatz": "UP-Spülkasten" }
+    ],
+    "dusche": [
+      { "typ": "warmwasser", "dx": -7.5, "hoehe": 110, "zusatz": "Mischer" },
+      { "typ": "kaltwasser", "dx": 7.5, "hoehe": 110, "zusatz": "Mischer" },
+      { "typ": "bodenablauf", "dx": 0, "zusatz": "DN 50" }
+    ],
+    "badewanne": [
+      { "typ": "warmwasser", "dx": -7.5, "hoehe": 75, "zusatz": "Mischer" },
+      { "typ": "kaltwasser", "dx": 7.5, "hoehe": 75, "zusatz": "Mischer" },
+      { "typ": "bodenablauf", "dx_anteil": -0.38, "zusatz": "DN 50, Wannenablauf" }
+    ],
+    "waschturm": [
+      { "typ": "kaltwasser", "dx": -10, "hoehe": 110 },
+      { "typ": "abwasser", "dx": 10, "hoehe": 100, "zusatz": "DN 50" },
+      { "typ": "steckdose", "dx": 0, "hoehe": 125, "zusatz": "2-fach, WM/TU" }
+    ],
+    "spuele": [
+      { "typ": "warmwasser", "dx": -7.5, "hoehe": 55 },
+      { "typ": "kaltwasser", "dx": 7.5, "hoehe": 55 },
+      { "typ": "abwasser", "dx": 0, "hoehe": 45, "zusatz": "DN 50" }
+    ],
+    "geschirrspueler": [
+      { "typ": "steckdose", "dx": 0, "hoehe": 30, "zusatz": "Wasser und Ablauf über Spüle" }
+    ],
+    "kochfeld": [
+      { "typ": "herdanschluss", "dx": 0, "hoehe": 30 }
+    ],
+    "muldenlueftung": [
+      { "typ": "herdanschluss", "dx": 0, "hoehe": 30, "zusatz": "Abluft oder Umluft klären" }
+    ],
+    "backofen": [
+      { "typ": "herdanschluss", "dx": 0, "hoehe": 60 }
+    ],
+    "steamer": [
+      { "typ": "steckdose", "dx": 0, "hoehe": 150 }
+    ],
+    "kuehlschrank": [
+      { "typ": "steckdose", "dx": 0, "hoehe": 30 }
+    ],
+    "dampfabzug": [
+      { "typ": "steckdose", "dx": 0, "hoehe": 215, "zusatz": "Abluft oder Umluft klären" }
+    ]
+  }
+}

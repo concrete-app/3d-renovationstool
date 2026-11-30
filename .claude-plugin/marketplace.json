@@ -8,7 +8,7 @@
     {
       "name": "umbauteam",
       "source": "./plugins/umbauteam",
-      "description": "Küchen-, Bad- und Gesamtplan: Skizze → Plansatz (PDF mit Grundriss, Schnitten, Ansichten, Wandansichten, 3D vorher/nachher, Visualisierung, Fotos), IFC-Modell und Stückliste."
+      "description": "Küchen-, Bad- und Gesamtplan: Skizze → Plansatz (PDF mit Grundriss, Schnitten, Ansichten, Wandansichten, 3D vorher/nachher, Visualisierung, Fotos), Kundendokument (PDF nur vorher/nachher), IFC-Modell und Stückliste. Technische Pläne: Plan → Plattenplan, Installationsplan, Verputzplan mit Mengenliste."
     }
   ]
 }

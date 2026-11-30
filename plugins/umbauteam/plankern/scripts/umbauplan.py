@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Erzeugt aus plan.json die Umbaupläne (eine PDF) und das IFC-Modell.
+"""Erzeugt aus plan.json in einem Lauf den Plansatz (PDF), das Kundendokument (PDF) und das IFC-Modell.
 
     python umbauplan.py plan.json ausgabe/ [--blaetter grundriss,schnitte,...]
                         [--entwurf] [--vorschau] [--nur-pruefen] [--beispiel]
 
-Die PDF enthält Grundrisse, Schnitte, Ansichten, 3D vorher/nachher, Visualisierungen und Fotos
-(was davon, steht in plan.json unter "blaetter" oder in --blaetter).
+Der Plansatz (<plannummer>_umbau.pdf) enthält Grundrisse, Schnitte, Ansichten, 3D vorher/nachher,
+Visualisierungen und Fotos (was davon, steht in plan.json unter "blaetter" oder in --blaetter).
+Das Kundendokument (<plannummer>_kunde.pdf) ist für die Bauherrschaft: nur vorher/nachher
+(3D und Visualisierungen), keine Planansichten. Es enthält dieselben Blätter wie der Plansatz.
 
 Braucht shapely, matplotlib und Pillow, für das IFC zusätzlich ifcopenshell
 (fehlt es, entsteht nur die PDF). Ohne Installation:
@@ -41,6 +43,7 @@ def dateiname(text: str) -> str:
 @dataclass
 class Ergebnis:
     pdf: Path
+    kunde: Path | None                             # Kundendokument; None: kein Vorher/nachher-Blatt
     ifc: Path | None                               # None: ifcopenshell fehlt
     blaetter: list = field(default_factory=list)   # pdf.Erzeugt je Blatt
     vorschauen: list[Path] = field(default_factory=list)
@@ -49,7 +52,7 @@ class Ergebnis:
 
 
 def erzeugen(plan, ausgabe: Path, entwurf: bool = False, vorschau: bool = False) -> Ergebnis:
-    """Schreibt PDF, IFC (wenn ifcopenshell da ist) und auf Wunsch die Vorschau-PNGs."""
+    """Schreibt Plansatz, Kundendokument, IFC (wenn ifcopenshell da ist) und auf Wunsch die Vorschau-PNGs."""
     from pdf import pdf_erzeugen                   # erst hier: matplotlib ist langsam zu laden
     try:
         from ifc_export import ifc_erzeugen
@@ -60,7 +63,8 @@ def erzeugen(plan, ausgabe: Path, entwurf: bool = False, vorschau: bool = False)
     stamm = dateiname(plan.projekt.plannummer)
     pdf = ausgabe / f"{stamm}_umbau.pdf"
     png = ausgabe / f"{stamm}_vorschau.png" if vorschau else None
-    blaetter = pdf_erzeugen(plan, pdf, entwurf=entwurf, vorschau=png)
+    kunde = ausgabe / f"{stamm}_kunde.pdf"
+    blaetter = pdf_erzeugen(plan, pdf, entwurf=entwurf, vorschau=png, kunde=kunde)
     ifc = None
     if ifc_erzeugen:
         ifc = ausgabe / f"{stamm}.ifc"
@@ -69,7 +73,8 @@ def erzeugen(plan, ausgabe: Path, entwurf: bool = False, vorschau: bool = False)
     import stueckliste
     liste = ausgabe / f"{stamm}_stueckliste.json"
     daten = stueckliste.schreiben(plan, liste)
-    return Ergebnis(pdf=pdf, ifc=ifc, blaetter=blaetter, vorschauen=vorschauen,
+    return Ergebnis(pdf=pdf, kunde=kunde if any(b.kunde for b in blaetter) else None, ifc=ifc,
+                    blaetter=blaetter, vorschauen=vorschauen,
                     stueckliste=liste if daten else None, ohne_artikel=(daten or {}).get("ohne_artikel", []))
 
 
@@ -143,17 +148,23 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {mangel}")
         return 1
 
-    print(f"\nErzeugt: {erg.pdf} ({len(erg.blaetter)} Blätter)")
+    print(f"\nPlansatz: {erg.pdf} ({len(erg.blaetter)} Blätter)")
     wunsch = f"1:{plan.projekt.massstab}"
     for i, b in enumerate(erg.blaetter, 1):
         hinweis = f" ({wunsch} passte nicht auf A3)" if b.massstab.startswith("1:") and b.massstab != wunsch else ""
         print(f"  {i:2}. {b.inhalt}, {b.massstab}{hinweis}")
-    if erg.ifc:
-        print(f"  {erg.ifc}")
+    if erg.kunde:
+        print(f"Kundendokument: {erg.kunde} (nur vorher/nachher, ohne Planansichten)")
+        for i, b in enumerate((b for b in erg.blaetter if b.kunde), 1):
+            print(f"  {i:2}. {b.inhalt}")
     else:
-        print("  KEIN IFC: ifcopenshell fehlt (pip install ifcopenshell). Die PDF ist vollständig.")
+        print("KEIN KUNDENDOKUMENT: Der Plansatz hat kein Vorher/nachher-Blatt (3d, visualisierung).")
+    if erg.ifc:
+        print(f"IFC: {erg.ifc}")
+    else:
+        print("KEIN IFC: ifcopenshell fehlt (pip install ifcopenshell). Die PDF sind vollständig.")
     if erg.stueckliste:
-        print(f"  {erg.stueckliste} (Stückliste für die Offerte, ohne Preise)")
+        print(f"Stückliste: {erg.stueckliste} (für die Offerte, ohne Preise)")
     if erg.vorschauen:
         print("Vorschau:")
         for v in erg.vorschauen:
@@ -190,8 +201,12 @@ def noch_zu_tun(plan, erg: Ergebnis, warnungen: list[str], entwurf: bool = False
                       "oder der Person sagen, dass sie fehlen.")
     if plan.angenommen:
         punkte.append(f"Der Person alle {len(plan.angenommen)} Annahmen nennen (Liste «Angenommen» oben).")
-    punkte.append("Der Person melden: PDF" + (" und IFC" if erg.ifc else "") + (" und Stückliste" if erg.stueckliste else "")
-                  + " als Datei, Liste der "
+    dateien = ["Plansatz"] + (["Kundendokument (nur vorher/nachher, für die Bauherrschaft)"] if erg.kunde else [])
+    dateien += (["IFC"] if erg.ifc else []) + (["Stückliste"] if erg.stueckliste else [])
+    if not erg.kunde:
+        punkte.append("Es gibt kein Kundendokument: ohne --blaetter (oder mit 3d) neu erzeugen, sonst der Person "
+                      "sagen, dass es fehlt.")
+    punkte.append("Der Person melden: " + ", ".join(dateien) + " als Datei, Liste der "
                   f"{len(erg.blaetter)} Blätter, Räume mit Fläche (aus dieser Ausgabe), und dass eine "
                   "Fachperson die Masse vor der Ausführung prüfen muss.")
     print("\nNOCH ZU TUN, bevor du antwortest (Pflicht, nichts auslassen):")

@@ -3,7 +3,7 @@
 # Kopie des gemeinsamen Ordners plankern/ (im Plugin liegt er nur einmal, unter plugins/umbauteam/plankern).
 set -ef  # -f: Muster in AUSSER nicht von der Shell auflösen lassen
 cd "$(dirname "$0")"
-SKILLS="kuechenplan badplan gesamtplan"
+SKILLS="kuechenplan badplan gesamtplan technischeplaene"
 mkdir -p dist && rm -f dist/umbauplan-claude.zip dist/umbauplan-chatgpt.zip
 for skill in $SKILLS; do rm -f "dist/$skill-claude.zip"; done
 AUSSER='*/__pycache__/* *.pyc *.DS_Store'

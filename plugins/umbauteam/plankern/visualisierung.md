@@ -6,7 +6,7 @@ Bild aus **genau demselben Blickwinkel**, mit neuer Einrichtung nach Plan und de
 und Materialwünschen der Person. Das Bild läuft über das ChatGPT-Abo der Person, ein
 API-Schlüssel ist nicht nötig. Ohne Bildgenerierung (Claude, Codex ohne Bildwerkzeug) siehe unten.
 Das Skript zeichnet nichts davon, es setzt Foto und Bild nur als Blatt «Visualisierung»
-in den Plansatz.
+in den Plansatz und ins Kundendokument (die PDF für die Bauherrschaft, nur vorher/nachher).
 
 ## Ablauf
 
@@ -36,7 +36,7 @@ in den Plansatz.
    Fenster, Türen und Deckenhöhe? Wenn nicht, ein zweites Mal erzeugen und im Prompt
    genau sagen, was verrutscht ist («the window must stay on the left wall, same size»).
    Nach zwei Versuchen das beste Bild nehmen und der Person sagen, was abweicht.
-6. **In `plan.json` eintragen** und den Plansatz neu erzeugen:
+6. **In `plan.json` eintragen** und neu erzeugen (Plansatz und Kundendokument entstehen zusammen):
 
    ```json
    "visualisierungen": [
@@ -81,12 +81,14 @@ or doors.
 ## Ohne Bildgenerierung (Claude, Codex)
 
 Kannst du keine Bilder erzeugen, stellst du **den Plan trotzdem fertig** (mit den Fotos in der
-Fotodokumentation) und sagst in der Antwort, dass die Visualisierung fehlt. Dazu:
+Fotodokumentation) und sagst in der Antwort, dass die Visualisierung fehlt; das Kundendokument
+enthält dann nur die 3D-Blätter vorher/nachher. Dazu:
 
 1. Schreib den Prompt nach der Vorlage fertig aus (mit Abbruch, Neu und Wünschen).
 2. Gib ihn der Person in einem Codeblock und sag ihr: «In ChatGPT das Foto anhängen, diesen
    Text einfügen, das Bild herunterladen und hier wieder anhängen.»
-3. Kommt das Bild zurück, trag es unter `visualisierungen` ein und erzeuge den Plansatz neu.
+3. Kommt das Bild zurück, trag es unter `visualisierungen` ein und erzeuge neu: Das Bild steht
+   dann im Plansatz und im Kundendokument.
 
 Erfinde kein Bild und zeichne keins mit matplotlib.
 

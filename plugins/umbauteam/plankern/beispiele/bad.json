@@ -53,5 +53,27 @@
     "Alle Masse sind Beispielmasse, nicht gemessen",
     "Raumhöhe 2.50 (Standardwert)",
     "Aussenwände 30, Innenwände 10 und 12 (Standardwerte)"
-  ]
+  ],
+  "technik": {
+    "raeume": [
+      {
+        "raum": "Bad",
+        "boden": { "platte": [60, 60], "fuge": 0.3, "verband": "kreuz", "start": "mitte", "bezeichnung": "Feinsteinzeug" },
+        "wand": { "platte": [60, 30], "fuge": 0.2, "verband": "halb", "start": ["mitte", "unten"], "bis": 210,
+                  "flaechen": { "D": { "bis": 250 }, "C": { "bis": 250, "start": ["links", "unten"] } } },
+        "installationen": [
+          { "typ": "schalter_steckdose", "wand": "A", "abstand": 180 },
+          { "typ": "spiegelschrank", "wand": "B", "abstand": 184 },
+          { "typ": "steckdose", "wand": "B", "abstand": 120, "hoehe": 110, "bezeichnung": "beim Lavabo" },
+          { "typ": "abluft", "wand": "C", "abstand": 30 },
+          { "typ": "deckenleuchte", "position": [160, 155] }
+        ],
+        "verputz": { "wand": "Abrieb 1 mm", "decke": "Weissputz", "grundputz": "neu", "leibung": 15 }
+      }
+    ],
+    "angenommen": [
+      "Plattenformate, Plattenhöhe 2.10 und Verputz sind Beispielwerte",
+      "Dusche mit Duschwanne: ohne Bodenplatten"
+    ]
+  }
 }

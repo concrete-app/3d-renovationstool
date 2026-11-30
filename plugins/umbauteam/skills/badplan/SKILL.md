@@ -1,9 +1,9 @@
 ---
 name: badplan
-description: Macht bei Badumbauten aus Handskizzen, Masstexten, Fotos oder einem alten Plan einen massstäblichen Bad-Plansatz als PDF (Grundriss, Schnitte, Ansichten, Wandansichten A–D als Nasszellenplan, 3D vorher/nachher, Visualisierung aus Fotos, Fotodokumentation; Bestand schwarz, Abbruch gelb, Neu rot) und ein IFC-Modell. Verwenden, wenn jemand ein Bad oder WC umbauen will und einen Grundriss, Nasszellenplan, Schnitt, eine 3D-Ansicht oder ein Vorher-nachher-Bild davon braucht, z.B. «Wanne wird Dusche».
+description: Macht bei Badumbauten aus Handskizzen, Masstexten, Fotos oder einem alten Plan einen massstäblichen Bad-Plansatz als PDF (Grundriss, Schnitte, Ansichten, Wandansichten A–D als Nasszellenplan, 3D vorher/nachher, Visualisierung aus Fotos, Fotodokumentation; Bestand schwarz, Abbruch gelb, Neu rot), im selben Lauf ein Kundendokument als PDF (nur vorher/nachher, ohne Planansichten) und ein IFC-Modell. Verwenden, wenn jemand ein Bad oder WC umbauen will und einen Grundriss, Nasszellenplan, Schnitt, eine 3D-Ansicht oder ein Vorher-nachher-Bild davon braucht, z.B. «Wanne wird Dusche».
 ---
 
-# Badplan: Skizze → Plansatz und IFC
+# Badplan: Skizze → Plansatz, Kundendokument und IFC
 
 Für **Bad- und WC-Umbauten**.
 
@@ -22,9 +22,12 @@ Für **Bad- und WC-Umbauten**.
 
 ## Kurz
 
-- **Ergebnis ist genau eine PDF aus `<kern>/scripts/umbauplan.py`** für das Projekt der Person:
-  keine eigene PDF, keine angehängten Seiten oder Links. Was nicht klappt: Tabelle
-  «Wenn etwas nicht klappt» in `<kern>/regeln.md` befolgen.
+- **Ein Lauf von `<kern>/scripts/umbauplan.py` schreibt alles** für das Projekt der Person:
+  den **Plansatz** `<plannummer>_umbau.pdf` (alle Blätter), das **Kundendokument**
+  `<plannummer>_kunde.pdf` (nur 3D und Visualisierung vorher/nachher, keine Planansichten,
+  für die Bauherrschaft) und das IFC. Keine eigene PDF, kein Kundendokument von Hand,
+  keine angehängten Seiten oder Links. Was nicht klappt: Tabelle «Wenn etwas nicht klappt» in
+  `<kern>/regeln.md` befolgen.
 - **Beispiele (`<kern>/beispiele/`) nie als Projekt zeichnen.** Skizze als PDF/Scan:
   `python <kern>/scripts/seiten.py datei.pdf`, dann jede Seite ansehen.
 - **Erst zeichnen, dann fragen:** fehlende Masse als Annahme setzen (`<kern>/situationsaufnahme.md`),
@@ -37,5 +40,6 @@ Für **Bad- und WC-Umbauten**.
   `uv run --python 3.12 --with ifcopenshell --with shapely --with matplotlib python <kern>/scripts/umbauplan.py plan.json ausgabe/ --entwurf --vorschau`
   (ohne `--entwurf` nur ohne Annahmen), bis keine MÄNGEL und WARNUNGEN mehr kommen; jedes
   Vorschaublatt ansehen und mit der Erfassung abgleichen; dann «NOCH ZU TUN» abarbeiten.
-- Melden: PDF und IFC als Datei, Blätter, Räume mit Fläche aus der Skriptausgabe, Annahmen,
-  was fehlt, «Masse vor Ausführung durch Fachperson prüfen». Keine Preise nennen oder schätzen.
+- Melden: Plansatz, Kundendokument und IFC als Datei (mit einem Satz, wofür welche PDF ist),
+  Blätter, Räume mit Fläche aus der Skriptausgabe, Annahmen, was fehlt, «Masse vor Ausführung
+  durch Fachperson prüfen». Keine Preise nennen oder schätzen.
